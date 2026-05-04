@@ -1,0 +1,108 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────────────────
+// ENUMS
+// ─────────────────────────────────────────────────────────
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAUSED
+  CANCELLED
+  EXPIRED
+}
+
+enum UserRole {
+  ADMIN
+  USER
+}
+
+enum BillingCycle {
+  MONTHLY
+  YEARLY
+}
+
+// ─────────────────────────────────────────────────────────
+// USER
+// ─────────────────────────────────────────────────────────
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  name      String
+  password  String
+  role      UserRole @default(USER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subscriptions Subscription[]
+
+  @@map("users")
+}
+
+// ─────────────────────────────────────────────────────────
+// DEPARTMENT
+// ─────────────────────────────────────────────────────────
+
+model Department {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subscriptionDepartments SubscriptionDepartment[]
+
+  @@map("departments")
+}
+
+// ─────────────────────────────────────────────────────────
+// SUBSCRIPTION
+// ─────────────────────────────────────────────────────────
+
+model Subscription {
+  id           String             @id @default(uuid())
+  name         String
+  vendorName   String
+  description  String?
+  cost         Decimal            @db.Decimal(10, 2)
+  billingCycle BillingCycle
+  status       SubscriptionStatus @default(TRIAL)
+  startDate    DateTime
+  renewalDate  DateTime?
+  expiryDate   DateTime?
+  seatCount    Int?               @default(1)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  subscriptionDepartments SubscriptionDepartment[]
+
+  @@unique([name, vendorName, userId], name: "unique_subscription_per_user")
+  @@map("subscriptions")
+}
+
+// ─────────────────────────────────────────────────────────
+// SUBSCRIPTION <-> DEPARTMENT  (explicit join table)
+// ─────────────────────────────────────────────────────────
+
+model SubscriptionDepartment {
+  subscriptionId String
+  departmentId   String
+  assignedAt     DateTime @default(now())
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  department   Department   @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+
+  @@id([subscriptionId, departmentId])
+  @@map("subscription_departments")
+}
